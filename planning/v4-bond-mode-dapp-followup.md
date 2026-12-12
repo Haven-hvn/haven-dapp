@@ -1,4 +1,4 @@
-# V4 curve-pricing dapp changes (implemented, uncommitted working tree)
+# V4 curve-pricing dapp changes (implemented, committed at d16c551)
 
 The canister is Bond-only (`haven-aol/docs/v4-bond-mode-changes.md`
 §10): no feed path exists, so the wizard has no oracle field and seals
@@ -6,7 +6,7 @@ whole-ETH targets. This doc records what changed and the shipping
 constraint. It supersedes the earlier "post–Bond-mode follow-up" framing
 — there is no follow-up; this ships WITH the canister.
 
-## 1. What changed (all in the working tree, uncommitted)
+## 1. What changed (all committed at d16c551)
 
 - `src/components/publish/CreateWizard.tsx`
   - Ladder: per-rung amount sliders snapping to `RUNG_USD_STOPS`
@@ -20,10 +20,14 @@ constraint. It supersedes the earlier "post–Bond-mode follow-up" framing
   - Seal: `sealTargetsUsdToReserve(targetsUsd, ethUsd)` at seal minute;
     null rate blocks sealing (fail closed). Manifest `Unlocks @` prints
     the exact enforced ETH bars + USD intent + seal-minute USD/ETH rate.
+    A known curve ceiling (`maxSupply × finalPrice`) also blocks sealing
+    when a sealed rung exceeds it (`sealedTargetsExceedingCeiling`) —
+    additive fail-closed block.
 - `src/lib/v4/drip-plan.ts`: `RUNG_USD_STOPS`, `nearestStopIndexBelow`,
   `firstStopIndexAbove`, `nextStopAbove`, `TargetUnit`,
   `sealedTargetOf` (sealed-first, legacy-USD fallback),
-  `sealTargetsUsdToReserve` (null on missing rate / unsafe / collision).
+  `sealTargetsUsdToReserve` (null on missing rate / unsafe / collision),
+  `sealedTargetsExceedingCeiling` (sealed rungs above the curve ceiling).
 - `src/lib/v4/market-cap.ts`: `fetchEthUsd` (SDK WETH rate, null-safe).
 - `src/hooks/useMarketCap.ts`: `useEthUsd` (60s poll).
 - `src/lib/v4/drip-session.ts`: `createDripSessionFromSlates` requires
