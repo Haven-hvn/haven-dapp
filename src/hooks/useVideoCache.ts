@@ -236,7 +236,7 @@ export function useVideoCache(video: Video | null): UseVideoCacheReturn {
 
           if (signal.aborted) throw new Error('Loading cancelled')
 
-          const mimeType = 'video/mp4'
+          const mimeType = videoToLoad.contentMimeType // undefined -> putVideo sniffs plaintext
           await putVideo(videoToLoad.id, result.data, mimeType)
 
           // Notify arkiv-cache

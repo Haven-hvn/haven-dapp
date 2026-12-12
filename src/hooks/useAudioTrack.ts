@@ -123,7 +123,7 @@ export function useAudioTrack(track: Video | null): UseAudioTrackReturn {
           setStage('fetching')
           const result = await fetchPinnedContent(trackToLoad, { abortSignal: signal })
           if (signal.aborted) return
-          const mimeType = trackToLoad.contentMimeType || 'audio/mpeg'
+          const mimeType = trackToLoad.contentMimeType // undefined -> putVideo sniffs plaintext
           await putVideo(trackToLoad.id, result.data, mimeType)
           try {
             const cacheService = getVideoCacheService(trackToLoad.owner)
@@ -178,7 +178,7 @@ export function useAudioTrack(track: Video | null): UseAudioTrackReturn {
         if (signal.aborted) return
 
         setStage('caching')
-        const mimeType = trackToLoad.contentMimeType || 'audio/mpeg'
+        const mimeType = trackToLoad.contentMimeType // undefined -> putVideo sniffs plaintext
         await putVideo(trackToLoad.id, plaintext, mimeType)
         lifecycle.release('encrypted')
         lifecycle.release('aesKey')

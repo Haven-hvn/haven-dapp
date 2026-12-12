@@ -18,6 +18,7 @@
 import { useState, useCallback, useRef, useEffect } from 'react'
 import { useWalletClient } from 'wagmi'
 import { getVideo, hasVideo, putVideo } from '@/lib/video-cache'
+import { sniffMime } from '@/lib/mime-enum'
 import { prepareEncryptedContentInputs } from '@/lib/encrypted-playback-prepare'
 import {
   DEFAULT_PIECE_DOWNLOAD_TIMEOUT_MS,
@@ -170,6 +171,12 @@ function triggerBrowserDownload(blob: Blob, filename: string): void {
  * }
  * ```
  */
+function asBytes(data: unknown): Uint8Array {
+  if (data instanceof Uint8Array) return data
+  if (data instanceof ArrayBuffer) return new Uint8Array(data)
+  return new Uint8Array(0)
+}
+
 export function useVideoDownload(): UseVideoDownloadReturn {
   const { data: walletClient } = useWalletClient()
 
@@ -250,11 +257,12 @@ export function useVideoDownload(): UseVideoDownloadReturn {
         if (signal.aborted) throw new Error('Download cancelled')
 
         updateStage('preparing')
-        const blob = new Blob([fetchResult.data as BlobPart], { type: 'video/mp4' })
+        const clearMime = video.contentMimeType ?? sniffMime(asBytes(fetchResult.data)) ?? 'video/mp4'
+        const blob = new Blob([fetchResult.data as BlobPart], { type: clearMime })
         triggerBrowserDownload(blob, filename)
 
         // Also cache for future playback
-        await putVideo(video.id, fetchResult.data, 'video/mp4')
+        await putVideo(video.id, fetchResult.data, video.contentMimeType)
 
         updateStage('complete')
         return
@@ -322,7 +330,7 @@ export function useVideoDownload(): UseVideoDownloadReturn {
       // Step 4: Trigger browser download
       updateStage('preparing')
 
-      const mimeType = video.contentMimeType || 'video/mp4'
+      const mimeType = video.contentMimeType ?? sniffMime(plaintext) ?? 'video/mp4'
 
       const blob = new Blob([plaintext as BlobPart], { type: mimeType })
       triggerBrowserDownload(blob, filename)

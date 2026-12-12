@@ -635,7 +635,7 @@ async function executePrefetch(item: PrefetchItem): Promise<void> {
   }
 
   // Non-encrypted videos: cache directly from Synapse fetch
-  const mimeType = video.contentMimeType || 'video/mp4'
+  const mimeType = video.contentMimeType // undefined -> putVideo sniffs plaintext
   await putVideo(video.id, fetchResult.data, mimeType)
 }
 

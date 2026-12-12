@@ -15,6 +15,7 @@
  */
 
 import { logCacheError, isQuotaExceededError } from './cache-errors'
+import { sniffMime } from '@/lib/mime-enum'
 import { verifyCacheEntry } from './cache-integrity'
 
 // ============================================================================
@@ -315,13 +316,25 @@ export async function evictOldestVideos(estimatedSize?: number): Promise<number>
 export async function putVideo(
   videoId: string,
   data: Uint8Array | ArrayBuffer | Blob,
-  mimeType: string = 'video/mp4',
+  mimeType?: string,
   options: PutVideoOptions = {}
 ): Promise<void> {
   const { ttl, retryOnQuotaExceeded = true, evictOnQuotaExceeded = true } = options
 
   if (!isCacheAvailable()) {
     throw new Error('Cache API is not available')
+  }
+
+  // Metadata first, magic bytes second: an explicit record mime always
+  // wins; with none supplied, sniff the (decrypted) plaintext head so a
+  // mime-0 MP3 is cached as audio/mpeg, not the video/mp4 default.
+  if (!mimeType) {
+    let head: Uint8Array | undefined
+    try {
+      const buf = data instanceof Blob ? await data.slice(0, 16).arrayBuffer() : data
+      head = buf instanceof Uint8Array ? buf.subarray(0, 16) : new Uint8Array(buf).subarray(0, 16)
+    } catch { /* sniff is best-effort */ }
+    mimeType = (head ? sniffMime(head) : undefined) ?? 'video/mp4'
   }
 
   // Convert data to Blob if needed
