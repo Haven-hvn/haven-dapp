@@ -1,6 +1,7 @@
 'use client'
 
 import { Suspense } from 'react'
+import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute'
 import { VideoPlayer } from '@/components/player/VideoPlayer'
@@ -15,8 +16,11 @@ function WatchContent() {
   if (!videoId) {
     return (
       <PlayerLayout>
-        <div className="flex h-full items-center justify-center">
+        <div className="flex h-full flex-col items-center justify-center gap-4">
           <p className="text-muted-foreground">No video specified.</p>
+          <Link href="/library" className="label link-rule">
+            Browse your library
+          </Link>
         </div>
       </PlayerLayout>
     )
