@@ -225,7 +225,24 @@ export function StageRunner({
   const expectedName = stageSource?.fileName
 
   return (
-    <div className="border border-line bg-card p-5 space-y-4" data-testid="stage-runner">
+    <div
+      className="border border-line bg-card p-5 space-y-4"
+      data-testid="stage-runner"
+      onPaste={(e) => {
+        // Paste-to-attach the stage source (same acceptFile path as the
+        // picker/drop button); text pastes into fields still win.
+        const f = e.clipboardData.files?.[0]
+        if (!f || stageDone) return
+        const target = e.target as HTMLElement
+        const typingText =
+          target instanceof HTMLTextAreaElement ||
+          target.isContentEditable ||
+          (target instanceof HTMLInputElement && target.type === 'text')
+        if (typingText && e.clipboardData.getData('text/plain')) return
+        e.preventDefault()
+        void acceptFile(f)
+      }}
+    >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-3 flex-wrap">
