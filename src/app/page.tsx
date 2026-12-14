@@ -179,8 +179,13 @@ export default function LandingPage() {
               <div className="lp-feature-list">
                 {FEATURES.map((f) => (
                   <article key={f.id} className="lp-feature">
-                    <div className="lp-feature-frag lp-reveal" data-ui aria-label={`${f.title} interface fragment`}>
-                      {f.fragment}
+                    <div className="lp-feature-frag lp-reveal" data-ui role="img" aria-label={`${f.title} interface fragment`}>
+                      {/* Decorative mock UI: inert so its faux controls are
+                          neither focusable nor announced (the wrapper's label
+                          describes the fragment as a whole). */}
+                      <div inert aria-hidden="true">
+                        {f.fragment}
+                      </div>
                     </div>
                     <div className="lp-feature-copy lp-reveal">
                       <h3 className="lp-h3">{f.title}</h3>
