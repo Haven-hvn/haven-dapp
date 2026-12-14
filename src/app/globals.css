@@ -1649,3 +1649,17 @@
 w3m-modal:not([class]) {
   background-color: transparent;
 }
+
+/* Skip link: off-screen until focused (boards use the same pattern). */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 999;
+  background: var(--color-ember, #b44a1e);
+  color: #fff;
+  padding: 8px 12px;
+}
+.skip-link:focus-visible {
+  left: 0;
+}
