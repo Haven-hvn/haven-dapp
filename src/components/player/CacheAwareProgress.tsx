@@ -14,6 +14,7 @@
  * @module components/player/CacheAwareProgress
  */
 
+import { useState } from 'react'
 import { Loader2, Download, Shield, Unlock, HardDrive, Search, Key } from 'lucide-react'
 import type { LoadingStage } from '@/hooks/useVideoCache'
 
@@ -121,6 +122,7 @@ export function CacheAwareProgress({
   progress, 
   isCached 
 }: CacheAwareProgressProps) {
+  const [showSiweInfo, setShowSiweInfo] = useState(false)
   const config = STAGE_CONFIG[stage]
   
   // Don't show for ready/error stages (ready = video plays, error = handled by ErrorOverlay)
@@ -171,17 +173,24 @@ export function CacheAwareProgress({
               Check your wallet for a signature request
             </p>
             <p className="text-xs text-fg-5 mt-2">
-              <a 
-                href="#" 
+              <a
+                href="#"
                 className="underline hover:text-fg-4 transition-colors"
+                aria-expanded={showSiweInfo}
                 onClick={(e) => {
                   e.preventDefault()
-                  // Could open a modal explaining SIWE
-                  alert('Sign-In with Ethereum (SIWE) allows you to prove ownership of your wallet address. This signature does not cost any gas and is used only for authentication.')
+                  setShowSiweInfo((v) => !v)
                 }}
               >
                 What&apos;s this?
               </a>
+              {showSiweInfo && (
+                <span className="block mt-2 leading-relaxed">
+                  Sign-In with Ethereum (SIWE) allows you to prove ownership of your wallet
+                  address. This signature does not cost any gas and is used only for
+                  authentication.
+                </span>
+              )}
             </p>
           </div>
         )}
