@@ -73,6 +73,62 @@ type SlateEntry =
   | { status: 'error'; message: string }
   | { status: 'ready'; file: File; size: number; sha256: string }
 
+const WIZARD_DRAFT_KEY = 'haven-dapp:publish-draft:v1'
+
+export interface WizardDraft {
+  step?: StepId
+  chunkCount?: number
+  targetsUsd?: number[]
+  gateMode?: 'existing' | 'create'
+  newTokenName?: string
+  newTokenSymbol?: string
+  gateTokenInput?: string
+  chain?: Chain
+  threshold?: number
+  title?: string
+}
+
+/** Unsealed wizard drafts survive reloads (scalar fields only — attached
+ * files can't persist and must be re-picked; a saved 'seal' step clamps back
+ * to 'gate' since sealing state itself can't resume). Cleared once sealed. */
+function loadWizardDraft(): WizardDraft {
+  try {
+    const raw = localStorage.getItem(WIZARD_DRAFT_KEY)
+    if (!raw) return {}
+    const p = JSON.parse(raw) as WizardDraft
+    const out: WizardDraft = {}
+    if (p.step === 'ladder' || p.step === 'slates' || p.step === 'gate') out.step = p.step
+    else if (p.step === 'seal') out.step = 'gate'
+    if (typeof p.chunkCount === 'number' && Number.isFinite(p.chunkCount)) {
+      out.chunkCount = Math.max(1, Math.min(MAX_DRIP_CHUNKS, Math.floor(p.chunkCount)))
+    }
+    if (Array.isArray(p.targetsUsd)) {
+      const nums = p.targetsUsd
+        .filter((n): n is number => typeof n === 'number' && Number.isFinite(n) && n > 0)
+        .slice(0, MAX_DRIP_CHUNKS)
+      if (nums.length > 0) out.targetsUsd = nums
+    }
+    if (out.chunkCount && out.targetsUsd && out.targetsUsd.length !== out.chunkCount) {
+      const last = out.targetsUsd[out.targetsUsd.length - 1]
+      out.targetsUsd = Array.from({ length: out.chunkCount }, (_, i) => out.targetsUsd![i] ?? last)
+    }
+    if (p.gateMode === 'existing' || p.gateMode === 'create') out.gateMode = p.gateMode
+    if (typeof p.newTokenName === 'string') out.newTokenName = p.newTokenName.slice(0, 100)
+    if (typeof p.newTokenSymbol === 'string') out.newTokenSymbol = p.newTokenSymbol.slice(0, 20)
+    if (typeof p.gateTokenInput === 'string') out.gateTokenInput = p.gateTokenInput.slice(0, 200)
+    if (typeof p.chain === 'string' && (VALID_CHAINS as readonly string[]).includes(p.chain)) {
+      out.chain = p.chain as Chain
+    }
+    if (typeof p.threshold === 'number' && Number.isFinite(p.threshold) && p.threshold > 0) {
+      out.threshold = p.threshold
+    }
+    if (typeof p.title === 'string') out.title = p.title.slice(0, 200)
+    return out
+  } catch {
+    return {}
+  }
+}
+
 export interface CreateWizardProps {
   /** Called once the plan is sealed; files stay readable for stage uploads. */
   onSealed: (session: DripSession, stageFiles: Map<number, File>) => void
@@ -83,23 +139,24 @@ export function CreateWizard({ onSealed }: CreateWizardProps) {
   const { data: walletClient } = useWalletClient()
   const publicClient = usePublicClient()
 
-  const [step, setStep] = useState<StepId>('ladder')
+  const [draft] = useState<WizardDraft>(loadWizardDraft)
+  const [step, setStep] = useState<StepId>(draft.step ?? 'ladder')
 
   // 01 — ladder ---------------------------------------------------------------
-  const [chunkCount, setChunkCount] = useState(3)
-  const [targetsUsd, setTargetsUsd] = useState<number[]>([1_000_000, 5_000_000, 10_000_000])
+  const [chunkCount, setChunkCount] = useState(draft.chunkCount ?? 3)
+  const [targetsUsd, setTargetsUsd] = useState<number[]>(draft.targetsUsd ?? [1_000_000, 5_000_000, 10_000_000])
 
   // 02 — slates ---------------------------------------------------------------
   const [slates, setSlates] = useState<(SlateEntry | null)[]>([])
   const dragIndex = useRef<number | null>(null)
 
   // 03 — gate -----------------------------------------------------------------
-  const [gateMode, setGateMode] = useState<'existing' | 'create'>('existing')
-  const [newTokenName, setNewTokenName] = useState('')
-  const [newTokenSymbol, setNewTokenSymbol] = useState('')
+  const [gateMode, setGateMode] = useState<'existing' | 'create'>(draft.gateMode ?? 'existing')
+  const [newTokenName, setNewTokenName] = useState(draft.newTokenName ?? '')
+  const [newTokenSymbol, setNewTokenSymbol] = useState(draft.newTokenSymbol ?? '')
   const [creatingToken, setCreatingToken] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
-  const [gateTokenInput, setGateTokenInput] = useState('')
+  const [gateTokenInput, setGateTokenInput] = useState(draft.gateTokenInput ?? '')
   const [resolvedToken, setResolvedToken] = useState<{ address: string; symbol: string | null } | null>(
     null
   )
@@ -112,11 +169,31 @@ export function CreateWizard({ onSealed }: CreateWizardProps) {
   const [bondAddress, setBondAddress] = useState<string | null>(null)
   const [resolving, setResolving] = useState(false)
   const [resolveError, setResolveError] = useState<string | null>(null)
-  const [chain, setChain] = useState<Chain>('OptimismMainnet')
-  const [threshold, setThreshold] = useState(1)
+  const [chain, setChain] = useState<Chain>(draft.chain ?? 'OptimismMainnet')
+  const [threshold, setThreshold] = useState(draft.threshold ?? 1)
 
   // 04 — seal -----------------------------------------------------------------
-  const [title, setTitle] = useState('')
+  const [title, setTitle] = useState(draft.title ?? '')
+
+  // Debounced draft save (+ pagehide flush); cleared once the plan seals.
+  useEffect(() => {
+    const write = () => {
+      try {
+        localStorage.setItem(
+          WIZARD_DRAFT_KEY,
+          JSON.stringify({ step, chunkCount, targetsUsd, gateMode, newTokenName, newTokenSymbol, gateTokenInput, chain, threshold, title }),
+        )
+      } catch {
+        // ignore quota/unavailable storage
+      }
+    }
+    const t = window.setTimeout(write, 300)
+    window.addEventListener('pagehide', write)
+    return () => {
+      window.clearTimeout(t)
+      window.removeEventListener('pagehide', write)
+    }
+  }, [step, chunkCount, targetsUsd, gateMode, newTokenName, newTokenSymbol, gateTokenInput, chain, threshold, title])
   const [sealing, setSealing] = useState(false)
 
   // Keep the slate slots in lockstep with the ladder.
@@ -404,6 +481,11 @@ export function CreateWizard({ onSealed }: CreateWizardProps) {
         return
       }
       saveDripSession(created)
+      try {
+        localStorage.removeItem(WIZARD_DRAFT_KEY)
+      } catch {
+        // ignore unavailable storage
+      }
       confettiBurst()
       toast.showSuccess(
         `Plan sealed — ${created.stages.length} stages. Publish ${stageLabel(0, created.stages.length)} whenever you're ready.`
