@@ -30,6 +30,7 @@ export function Header() {
           href="/library"
           className={`${isLanding ? 'flex' : 'md:hidden flex'} items-center gap-2 touch-manipulation`}
           aria-label="Haven — Library"
+          aria-current={pathname.startsWith('/library') ? 'page' : undefined}
         >
           <Mark size={20} />
           <span className="wordmark">Haven</span>
