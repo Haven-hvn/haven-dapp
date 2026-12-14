@@ -381,6 +381,16 @@ export function CreateWizard({ onSealed }: CreateWizardProps) {
     }
   }, [gateTokenInput, networkHint])
 
+  // A restored draft may carry a gate-token input from last visit: resolve it
+  // once on mount so the restored 'gate' step is immediately usable instead of
+  // looking filled-but-unverified. Mount-only (draft values are the trigger).
+  useEffect(() => {
+    if (draft.gateMode === 'existing' && draft.gateTokenInput) {
+      void handleResolveToken()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   const handleCreateToken = useCallback(async () => {
     if (!walletClient) {
       setCreateError('Connect wallet first')
