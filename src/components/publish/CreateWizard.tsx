@@ -686,13 +686,14 @@ function LadderPanel({
       <TargetStaircase targets={targetsUsd} />
 
       <div>
-        <label className="flex items-center justify-between label mb-3">
+        <label htmlFor="drip-chunk-count" className="flex items-center justify-between label mb-3">
           <span className="normal-case tracking-[0.04em] text-[0.8125rem] font-[family-name:var(--font-institution)]">
             Stages — each is its own upload
           </span>
           <span className="datum !text-base text-seal-text">{chunkCount}</span>
         </label>
         <input
+          id="drip-chunk-count"
           type="range"
           min={1}
           max={MAX_DRIP_CHUNKS}

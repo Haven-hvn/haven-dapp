@@ -331,6 +331,7 @@ export function VideoPlayerControls({ src, title, poster }: VideoPlayerControlsP
             />
             <input
               type="range"
+              aria-label="Seek"
               min={0}
               max={duration || 0}
               value={currentTime}
@@ -380,6 +381,7 @@ export function VideoPlayerControls({ src, title, poster }: VideoPlayerControlsP
               <div className="w-0 overflow-hidden group-hover/volume:w-20 transition-all duration-200">
                 <input
                   type="range"
+                  aria-label="Volume"
                   min={0}
                   max={1}
                   step={0.1}
