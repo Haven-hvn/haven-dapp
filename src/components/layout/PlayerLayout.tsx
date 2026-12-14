@@ -19,8 +19,8 @@ interface PlayerLayoutProps {
 
 export function PlayerLayout({ children }: PlayerLayoutProps) {
   return (
-    <div data-tone="void" className="min-h-dvh h-dvh overflow-hidden bg-black text-[oklch(0.968_0.005_90)]">
+    <main data-tone="void" className="min-h-dvh h-dvh overflow-hidden bg-black text-[oklch(0.968_0.005_90)]">
       {children}
-    </div>
+    </main>
   )
 }
