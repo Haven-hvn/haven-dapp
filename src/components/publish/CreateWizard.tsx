@@ -867,6 +867,7 @@ function LadderPanel({
                 className="w-full accent-[var(--seal)]"
                 data-testid={`drip-target-slider-${i}`}
                 aria-label={`${stageLabel(i, targetsUsd.length)} unlock target`}
+                aria-valuetext={`${formatUsdCompact(t)} unlock target`}
               />
             </div>
           )
