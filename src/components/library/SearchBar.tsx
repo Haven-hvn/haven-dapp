@@ -9,7 +9,7 @@
  * @module components/library/SearchBar
  */
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { Search, X } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -37,10 +37,32 @@ interface SearchBarProps {
 export function SearchBar({ 
   value, 
   onChange, 
-  placeholder = 'Search videos...',
+  placeholder = 'Search videos…  ( / )',
   debounceMs = 300 
 }: SearchBarProps) {
   const [inputValue, setInputValue] = useState(value)
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  // '/' jumps here from anywhere (suite pattern), unless already typing
+  // somewhere or holding a modifier key.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return
+      const t = e.target
+      if (
+        t instanceof HTMLInputElement ||
+        t instanceof HTMLTextAreaElement ||
+        t instanceof HTMLSelectElement ||
+        (t instanceof HTMLElement && t.isContentEditable)
+      ) {
+        return
+      }
+      e.preventDefault()
+      inputRef.current?.focus()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
   
   // Debounce input changes
   useEffect(() => {
@@ -65,6 +87,7 @@ export function SearchBar({
     <div className="relative">
       <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
       <Input
+        ref={inputRef}
         type="search"
         enterKeyHint="search"
         value={inputValue}
@@ -72,6 +95,7 @@ export function SearchBar({
         placeholder={placeholder}
         className="pl-10 pr-10 w-full min-h-[44px] text-base-ios touch-manipulation"
         aria-label="Search videos"
+        aria-keyshortcuts="/"
       />
       {inputValue && (
         <Button

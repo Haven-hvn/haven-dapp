@@ -230,7 +230,7 @@ export function VideoGrid() {
           <SearchBar
             value={searchQuery}
             onChange={setSearchQuery}
-            placeholder="Search videos..."
+            placeholder="Search videos…  ( / )"
           />
         </div>
         <div className="flex items-center gap-2 justify-end flex-wrap">
