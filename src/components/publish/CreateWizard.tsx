@@ -72,6 +72,9 @@ type SlateEntry =
   | { status: 'hashing' }
   | { status: 'error'; message: string }
   | { status: 'ready'; file: File; size: number; sha256: string }
+  // Restored from a saved draft: the file itself can't persist across
+  // reloads, so the slot shows what was attached and waits for a re-pick.
+  | { status: 'missing'; name: string; size: number; sha256: string }
 
 const WIZARD_DRAFT_KEY = 'haven-dapp:publish-draft:v1'
 
@@ -79,6 +82,7 @@ export interface WizardDraft {
   step?: StepId
   chunkCount?: number
   targetsUsd?: number[]
+  slateHints?: Array<{ name: string; size: number; sha256: string } | null>
   gateMode?: 'existing' | 'create'
   newTokenName?: string
   newTokenSymbol?: string
@@ -111,6 +115,20 @@ function loadWizardDraft(): WizardDraft {
     if (out.chunkCount && out.targetsUsd && out.targetsUsd.length !== out.chunkCount) {
       const last = out.targetsUsd[out.targetsUsd.length - 1]
       out.targetsUsd = Array.from({ length: out.chunkCount }, (_, i) => out.targetsUsd![i] ?? last)
+    }
+    if (Array.isArray(p.slateHints)) {
+      const count = out.chunkCount ?? 3
+      out.slateHints = Array.from({ length: count }, (_, i) => {
+        const h = p.slateHints![i] as { name?: unknown; size?: unknown; sha256?: unknown } | null
+        if (
+          h && typeof h === 'object' &&
+          typeof h.name === 'string' && typeof h.size === 'number' && Number.isFinite(h.size) && h.size >= 0 &&
+          typeof h.sha256 === 'string'
+        ) {
+          return { name: h.name.slice(0, 200), size: h.size, sha256: h.sha256.slice(0, 100) }
+        }
+        return null
+      })
     }
     if (p.gateMode === 'existing' || p.gateMode === 'create') out.gateMode = p.gateMode
     if (typeof p.newTokenName === 'string') out.newTokenName = p.newTokenName.slice(0, 100)
@@ -147,7 +165,9 @@ export function CreateWizard({ onSealed }: CreateWizardProps) {
   const [targetsUsd, setTargetsUsd] = useState<number[]>(draft.targetsUsd ?? [1_000_000, 5_000_000, 10_000_000])
 
   // 02 — slates ---------------------------------------------------------------
-  const [slates, setSlates] = useState<(SlateEntry | null)[]>([])
+  const [slates, setSlates] = useState<(SlateEntry | null)[]>(() =>
+    (draft.slateHints ?? []).map((h) => (h ? { status: 'missing' as const, ...h } : null)),
+  )
   const dragIndex = useRef<number | null>(null)
 
   // 03 — gate -----------------------------------------------------------------
@@ -181,7 +201,17 @@ export function CreateWizard({ onSealed }: CreateWizardProps) {
       try {
         localStorage.setItem(
           WIZARD_DRAFT_KEY,
-          JSON.stringify({ step, chunkCount, targetsUsd, gateMode, newTokenName, newTokenSymbol, gateTokenInput, chain, threshold, title }),
+          JSON.stringify({
+            step, chunkCount, targetsUsd, gateMode, newTokenName, newTokenSymbol,
+            gateTokenInput, chain, threshold, title,
+            slateHints: slates.map((s) =>
+              s?.status === 'ready'
+                ? { name: s.file.name, size: s.size, sha256: s.sha256 }
+                : s?.status === 'missing'
+                  ? { name: s.name, size: s.size, sha256: s.sha256 }
+                  : null,
+            ),
+          }),
         )
       } catch {
         // ignore quota/unavailable storage
@@ -193,7 +223,7 @@ export function CreateWizard({ onSealed }: CreateWizardProps) {
       window.clearTimeout(t)
       window.removeEventListener('pagehide', write)
     }
-  }, [step, chunkCount, targetsUsd, gateMode, newTokenName, newTokenSymbol, gateTokenInput, chain, threshold, title])
+  }, [step, chunkCount, targetsUsd, gateMode, newTokenName, newTokenSymbol, gateTokenInput, chain, threshold, title, slates])
   const [sealing, setSealing] = useState(false)
 
   // Keep the slate slots in lockstep with the ladder.
@@ -1052,7 +1082,7 @@ function SlateCard({
         <span className="seal-mark !px-2 !py-1 !gap-1 shrink-0">{formatUsdCompact(targetUsd)}</span>
       </div>
 
-      {entry == null || entry.status === 'error' ? (
+      {entry == null || entry.status === 'error' || entry.status === 'missing' ? (
         <button
           type="button"
           data-testid={`slate-dropzone-${index}`}
@@ -1079,6 +1109,11 @@ function SlateCard({
           {entry?.status === 'error' && (
             <span className="text-nano text-destructive font-[family-name:var(--font-ledger)] uppercase tracking-[0.08em]">
               {entry.message}
+            </span>
+          )}
+          {entry?.status === 'missing' && (
+            <span className="text-nano text-fg-4 font-[family-name:var(--font-ledger)] uppercase tracking-[0.08em]">
+              was {entry.name} ({(entry.size / 1024 / 1024).toFixed(1)} MB) — re-pick to restore
             </span>
           )}
         </button>
