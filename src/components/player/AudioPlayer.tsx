@@ -38,8 +38,36 @@ interface AudioPlayerProps {
 
 export function AudioPlayer({ track }: AudioPlayerProps) {
   const audioRef = useRef<HTMLAudioElement>(null)
+  const resumeKey = `haven-dapp:watch-pos:v1:${track.id}`
+  const lastPosSaveRef = useRef(0)
   const [positionMs, setPositionMs] = useState(0)
   const [durationSec, setDurationSec] = useState(0)
+
+  const savePosition = (force = false) => {
+    const el = audioRef.current
+    if (!el || !Number.isFinite(el.currentTime)) return
+    const now = performance.now()
+    if (!force && now - lastPosSaveRef.current < 5000) return
+    lastPosSaveRef.current = now
+    try {
+      const dur = el.duration
+      if (Number.isFinite(dur) && dur > 0 && el.currentTime >= dur * 0.95) {
+        localStorage.removeItem(resumeKey)
+      } else if (el.currentTime > 5) {
+        localStorage.setItem(resumeKey, JSON.stringify({ position: el.currentTime, duration: Number.isFinite(dur) ? dur : 0 }))
+      }
+    } catch {
+      // ignore unavailable storage
+    }
+  }
+
+  // Flush the resume position when the tab/page goes away.
+  useEffect(() => {
+    const flush = () => savePosition(true)
+    window.addEventListener('pagehide', flush)
+    return () => window.removeEventListener('pagehide', flush)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resumeKey])
 
   const { audioUrl, chapters, cover, stage, isLoading, error, reload } =
     useAudioTrack(track)
@@ -152,8 +180,28 @@ export function AudioPlayer({ track }: AudioPlayerProps) {
               src={audioUrl}
               controls
               className="w-full max-w-xl"
-              onTimeUpdate={(e) => setPositionMs(e.currentTarget.currentTime * 1000)}
-              onLoadedMetadata={(e) => setDurationSec(e.currentTarget.duration || 0)}
+              onTimeUpdate={(e) => { setPositionMs(e.currentTarget.currentTime * 1000); savePosition() }}
+              onLoadedMetadata={(e) => {
+                const el = e.currentTarget
+                setDurationSec(el.duration || 0)
+                // Resume where this release left off (duration-matched, finished tracks restart).
+                if (Number.isFinite(el.duration) && el.duration > 0) {
+                  try {
+                    const raw = localStorage.getItem(resumeKey)
+                    const saved = raw ? JSON.parse(raw) as { position?: unknown; duration?: unknown } : null
+                    const pos = saved && typeof saved.position === 'number' && Number.isFinite(saved.position) ? saved.position : 0
+                    const savedDur = saved && typeof saved.duration === 'number' && Number.isFinite(saved.duration) ? saved.duration : 0
+                    if (pos > 5 && pos < el.duration * 0.95 && Math.abs(savedDur - el.duration) <= 2) {
+                      el.currentTime = pos
+                      setPositionMs(pos * 1000)
+                    }
+                  } catch {
+                    // ignore corrupt/unavailable storage
+                  }
+                }
+              }}
+              onPause={() => savePosition(true)}
+              onEnded={() => { try { localStorage.removeItem(resumeKey) } catch { /* ignore */ } }}
             />
 
             {chapters.length > 0 && (
