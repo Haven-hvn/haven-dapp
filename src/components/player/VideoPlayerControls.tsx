@@ -24,6 +24,9 @@ interface VideoPlayerControlsProps {
   src: string
   title: string
   poster?: string
+  /** When set, playback position resumes from this key (paired with the
+   * stored duration so progressive-stream partial files don't mis-seek). */
+  resumeKey?: string
 }
 
 // Helper function to detect touch devices
@@ -32,8 +35,37 @@ function isTouchDevice(): boolean {
   return 'ontouchstart' in window || navigator.maxTouchPoints > 0
 }
 
-export function VideoPlayerControls({ src, title, poster }: VideoPlayerControlsProps) {
+export function VideoPlayerControls({ src, title, poster, resumeKey }: VideoPlayerControlsProps) {
   const videoRef = useRef<HTMLVideoElement>(null)
+  const lastPosSaveRef = useRef(0)
+
+  const savePosition = useCallback((force = false) => {
+    if (!resumeKey) return
+    const video = videoRef.current
+    if (!video || !Number.isFinite(video.currentTime)) return
+    const now = performance.now()
+    if (!force && now - lastPosSaveRef.current < 5000) return
+    lastPosSaveRef.current = now
+    const key = `haven-dapp:watch-pos:v1:${resumeKey}`
+    try {
+      const dur = video.duration
+      // Finished (or effectively finished) videos restart from the top next time.
+      if (Number.isFinite(dur) && dur > 0 && video.currentTime >= dur * 0.95) {
+        localStorage.removeItem(key)
+      } else if (video.currentTime > 5) {
+        localStorage.setItem(key, JSON.stringify({ position: video.currentTime, duration: Number.isFinite(dur) ? dur : 0 }))
+      }
+    } catch {
+      // ignore unavailable storage
+    }
+  }, [resumeKey])
+
+  // Flush the resume position when the tab/page goes away.
+  useEffect(() => {
+    const flush = () => savePosition(true)
+    window.addEventListener('pagehide', flush)
+    return () => window.removeEventListener('pagehide', flush)
+  }, [savePosition])
   const containerRef = useRef<HTMLDivElement>(null)
   
   const [isPlaying, setIsPlaying] = useState(false)
@@ -152,8 +184,9 @@ export function VideoPlayerControls({ src, title, poster }: VideoPlayerControlsP
   const handleTimeUpdate = () => {
     const video = videoRef.current
     if (!video) return
-    
+
     setCurrentTime(video.currentTime)
+    savePosition()
     
     // Calculate buffered end time
     if (video.buffered.length > 0) {
@@ -253,10 +286,31 @@ export function VideoPlayerControls({ src, title, poster }: VideoPlayerControlsP
           if (video) {
             setDuration(video.duration)
             setVolume(video.volume)
+            // Resume where this video left off — only when the stored duration
+            // matches this file (progressive streams can start shorter).
+            if (resumeKey && Number.isFinite(video.duration) && video.duration > 0) {
+              try {
+                const raw = localStorage.getItem(`haven-dapp:watch-pos:v1:${resumeKey}`)
+                const saved = raw ? JSON.parse(raw) as { position?: unknown; duration?: unknown } : null
+                const pos = saved && typeof saved.position === 'number' && Number.isFinite(saved.position) ? saved.position : 0
+                const savedDur = saved && typeof saved.duration === 'number' && Number.isFinite(saved.duration) ? saved.duration : 0
+                if (pos > 5 && pos < video.duration * 0.95 && Math.abs(savedDur - video.duration) <= 2) {
+                  video.currentTime = pos
+                  setCurrentTime(pos)
+                }
+              } catch {
+                // ignore corrupt/unavailable storage
+              }
+            }
           }
         }}
         onPlay={() => setIsPlaying(true)}
-        onPause={() => setIsPlaying(false)}
+        onPause={() => { setIsPlaying(false); savePosition(true) }}
+        onEnded={() => {
+          if (resumeKey) {
+            try { localStorage.removeItem(`haven-dapp:watch-pos:v1:${resumeKey}`) } catch { /* ignore */ }
+          }
+        }}
         onClick={togglePlay}
         playsInline
         controls={false}

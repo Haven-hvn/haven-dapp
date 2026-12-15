@@ -191,10 +191,11 @@ export function VideoPlayer({ videoId }: VideoPlayerProps) {
         
         {/* Video element — shown during streaming AND when fully ready */}
         {showPlayer && (
-          <VideoPlayerControls 
+          <VideoPlayerControls
             src={videoUrl}
             title={video.title}
             poster={video.thumbnailUrl}
+            resumeKey={video.id}
           />
         )}
         
