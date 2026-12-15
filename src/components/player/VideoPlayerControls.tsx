@@ -164,6 +164,18 @@ export function VideoPlayerControls({ src, title, poster, resumeKey }: VideoPlay
           e.preventDefault()
           seek(10)
           break
+        case 'ArrowUp':
+        case 'ArrowDown': {
+          e.preventDefault()
+          const video = videoRef.current
+          if (!video) break
+          const nv = Math.min(1, Math.max(0, Math.round((video.volume + (e.key === 'ArrowUp' ? 0.1 : -0.1)) * 10) / 10))
+          video.volume = nv
+          video.muted = nv === 0
+          setVolume(nv)
+          setIsMuted(nv === 0)
+          break
+        }
       }
     }
     
