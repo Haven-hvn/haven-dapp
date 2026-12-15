@@ -713,12 +713,24 @@ export function CreateWizard({ onSealed }: CreateWizardProps) {
 // ============================================================================
 
 function ActiveSection({ id, children }: { id: StepId; children: React.ReactNode }) {
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const firstRunRef = useRef(true)
+  // Step changes remount the panel (the clicked Next/Back button unmounts,
+  // dropping focus to <body>). Land focus on the new step's heading instead —
+  // but not on first mount, where that would hijack the tab order.
+  useEffect(() => {
+    if (firstRunRef.current) {
+      firstRunRef.current = false
+      return
+    }
+    headingRef.current?.focus({ preventScroll: true })
+  }, [id])
   return (
     <section key={STEP_META[id].folio} className="wizard-step-enter">
       <div className="flex items-baseline gap-4 mb-4 pb-2 border-b border-line-strong">
         <span className="folio">{STEP_META[id].folio}</span>
         <span className="section-head-rule" aria-hidden="true" />
-        <h2 className="statement-subtitle">{STEP_META[id].title}</h2>
+        <h2 ref={headingRef} tabIndex={-1} className="statement-subtitle outline-none">{STEP_META[id].title}</h2>
       </div>
       {children}
     </section>
