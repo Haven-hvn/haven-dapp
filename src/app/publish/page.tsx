@@ -24,7 +24,7 @@
  * @module app/publish/page
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useAccount } from 'wagmi'
 import {
@@ -66,6 +66,15 @@ export default function PublishPage() {
   const toast = useToast()
 
   const [view, setView] = useState<View>('browse')
+  const sessionHeadingRef = useRef<HTMLHeadingElement>(null)
+  // Entering the session view (seal success or resume) replaces the whole
+  // panel — move focus to its heading instead of dropping it on <body>.
+  // Initial mount is always 'browse', so this never steals focus on load.
+  useEffect(() => {
+    if (view === 'session') {
+      sessionHeadingRef.current?.focus({ preventScroll: true })
+    }
+  }, [view])
   const [sessions, setSessions] = useState<DripSession[]>([])
   const [session, setSession] = useState<DripSession | null>(null)
 
@@ -225,7 +234,7 @@ export default function PublishPage() {
             <div className="panel-double p-5 crop-marks">
               <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0">
-                  <h2 className="statement-title truncate">{session.title}</h2>
+                  <h2 ref={sessionHeadingRef} tabIndex={-1} className="statement-title truncate outline-none">{session.title}</h2>
                   <p className="addr mt-1.5">
                     {session.fileName} · drip {shortAddr(session.dripId)} · gate{' '}
                     {shortAddr(session.gate.gateToken)} on {session.gate.chain}
