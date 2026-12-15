@@ -45,6 +45,14 @@ export function AudioPlayer({ track }: AudioPlayerProps) {
   const [durationSec, setDurationSec] = useState(0)
   const [shareState, setShareState] = useState<'idle' | 'copied' | 'failed'>('idle')
 
+  // Tab title follows the release (standalone parity with the video player).
+  useEffect(() => {
+    document.title = `${track.title} | Haven`
+    return () => {
+      document.title = 'Haven - Decentralized Video Library'
+    }
+  }, [track.title])
+
   const savePosition = (force = false) => {
     const el = audioRef.current
     if (!el || !Number.isFinite(el.currentTime)) return

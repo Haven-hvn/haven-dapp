@@ -17,7 +17,7 @@
  * @module components/player/VideoPlayer
  */
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useVideoQuery } from '@/hooks/useVideos'
 import { useVideoCache } from '@/hooks/useVideoCache'
 import { useVideoDownload } from '@/hooks/useVideoDownload'
@@ -93,6 +93,15 @@ export function VideoPlayer({ videoId }: VideoPlayerProps) {
   } = useVideoDownload()
 
   const [shareState, setShareState] = useState<'idle' | 'copied' | 'failed'>('idle')
+
+  // Tab title follows the video (standalone parity with Tunes' now-playing).
+  useEffect(() => {
+    if (!video?.title) return
+    document.title = `${video.title} | Haven`
+    return () => {
+      document.title = 'Haven - Decentralized Video Library'
+    }
+  }, [video?.title])
 
   // Loading state (fetching video metadata)
   if (isVideoLoading) {
