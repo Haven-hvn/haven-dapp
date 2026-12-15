@@ -148,6 +148,11 @@
    ramp, so the Observatory can invert the world by redefining ten values.
    ════════════════════════════════════════════════════════════════════════════ */
 @layer base {
+  /* No UA blue tap flash — pressed states are painted by components. */
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+
   :root {
     color-scheme: light;
 
