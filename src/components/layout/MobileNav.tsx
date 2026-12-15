@@ -9,7 +9,7 @@
  * @module components/layout/MobileNav
  */
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Menu, X } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
@@ -20,6 +20,57 @@ import { NAV_ITEMS } from './nav'
 export function MobileNav() {
   const [isOpen, setIsOpen] = useState(false)
   const pathname = usePathname()
+  const hamburgerRef = useRef<HTMLButtonElement>(null)
+  const drawerRef = useRef<HTMLDivElement>(null)
+  const wasOpenRef = useRef(false)
+
+  const closeMenu = () => setIsOpen(false)
+
+  // Focus into the drawer on open; return focus to the hamburger on close
+  // (the closing control unmounts, which would otherwise drop focus to body).
+  useEffect(() => {
+    if (isOpen) {
+      drawerRef.current?.focus({ preventScroll: true })
+    } else if (wasOpenRef.current) {
+      hamburgerRef.current?.focus({ preventScroll: true })
+    }
+    wasOpenRef.current = isOpen
+  }, [isOpen])
+
+  // Escape closes; Tab is trapped inside while open (aria-modal honesty —
+  // the background stays visible but must not take keyboard focus).
+  useEffect(() => {
+    if (!isOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsOpen(false)
+        return
+      }
+      if (e.key !== 'Tab') return
+      const root = drawerRef.current
+      if (!root) return
+      const focusables = Array.from(
+        root.querySelectorAll<HTMLElement>('a[href], button:not(:disabled), input:not(:disabled), [tabindex]:not([tabindex="-1"])'),
+      ).filter((el) => el.offsetParent !== null)
+      if (!focusables.length) return
+      const first = focusables[0]
+      const last = focusables[focusables.length - 1]
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault()
+        last.focus()
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault()
+        first.focus()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [isOpen])
+
+  // Route changes dismiss the drawer (back/forward, programmatic nav).
+  useEffect(() => {
+    setIsOpen(false)
+  }, [pathname])
 
   // Prevent body scroll when menu is open
   useEffect(() => {
@@ -37,6 +88,7 @@ export function MobileNav() {
     <div className="md:hidden">
       {/* Hamburger button - minimum 44px touch target */}
       <button
+        ref={hamburgerRef}
         onClick={() => setIsOpen(!isOpen)}
         className="p-3 hover:bg-accent hover:text-accent-foreground touch-manipulation min-h-[44px] min-w-[44px] flex items-center justify-center"
         aria-label={isOpen ? 'Close menu' : 'Open menu'}
@@ -49,7 +101,7 @@ export function MobileNav() {
       {isOpen && (
         <div
           className="fixed inset-0 bg-fg/20 z-40 backdrop-blur-sm transition-opacity"
-          onClick={() => setIsOpen(false)}
+          onClick={closeMenu}
           aria-hidden="true"
         />
       )}
@@ -58,6 +110,8 @@ export function MobileNav() {
           contributes no off-screen layout, borders or labels to the page. */}
       {isOpen && (
       <div
+        ref={drawerRef}
+        tabIndex={-1}
         className={cn(
           'fixed top-0 left-0 bottom-0 w-72 bg-surface z-50 safe-area-inset border-r border-line',
           'shadow-[var(--lift-3)]',
@@ -72,14 +126,14 @@ export function MobileNav() {
           <Link
             href="/library"
             className="lockup touch-manipulation"
-            onClick={() => setIsOpen(false)}
+            onClick={closeMenu}
             aria-label="Haven — Library"
           >
             <Mark size={20} />
             <span className="wordmark">Haven</span>
           </Link>
           <button
-            onClick={() => setIsOpen(false)}
+            onClick={closeMenu}
             className="p-3 -mr-2 hover:bg-accent touch-manipulation min-h-[44px] min-w-[44px] flex items-center justify-center"
             aria-label="Close menu"
           >
@@ -96,7 +150,7 @@ export function MobileNav() {
               <Link
                 key={item.href}
                 href={item.href}
-                onClick={() => setIsOpen(false)}
+                onClick={closeMenu}
                 aria-current={isActive ? 'page' : undefined}
                 className={cn(
                   'relative flex items-baseline gap-3 px-4 py-3 min-h-[48px] touch-manipulation transition-colors',
