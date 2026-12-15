@@ -398,6 +398,7 @@ export function VideoPlayerControls({ src, title, poster, resumeKey }: VideoPlay
             <input
               type="range"
               aria-label="Seek"
+              aria-valuetext={`${formatTime(currentTime)} of ${formatTime(duration)}`}
               min={0}
               max={duration || 0}
               value={currentTime}
@@ -452,6 +453,7 @@ export function VideoPlayerControls({ src, title, poster, resumeKey }: VideoPlay
                 <input
                   type="range"
                   aria-label="Volume"
+                  aria-valuetext={isMuted ? 'Muted' : `${Math.round(volume * 100)} percent`}
                   min={0}
                   max={1}
                   step={0.1}
