@@ -27,7 +27,8 @@ import {
   PlaybackLoadError,
 } from '@/lib/playback-errors'
 import { chapterIndexAt } from '@/lib/id3-chapters'
-import { ArrowLeft, Loader2, Lock, Download, ListMusic } from 'lucide-react'
+import { ArrowLeft, Loader2, Lock, Download, ListMusic, Share2 } from 'lucide-react'
+import { shareWatchLink } from './VideoPlayer'
 import Link from 'next/link'
 import type { Video } from '@/types'
 
@@ -42,6 +43,7 @@ export function AudioPlayer({ track }: AudioPlayerProps) {
   const lastPosSaveRef = useRef(0)
   const [positionMs, setPositionMs] = useState(0)
   const [durationSec, setDurationSec] = useState(0)
+  const [shareState, setShareState] = useState<'idle' | 'copied' | 'failed'>('idle')
 
   const savePosition = (force = false) => {
     const el = audioRef.current
@@ -94,6 +96,14 @@ export function AudioPlayer({ track }: AudioPlayerProps) {
 
   const currentChapter = chapterIndexAt(chapters, positionMs)
 
+  const handleShare = async () => {
+    const result = await shareWatchLink(track.title)
+    if (result === 'copied' || result === 'failed') {
+      setShareState(result)
+      window.setTimeout(() => setShareState('idle'), 2000)
+    }
+  }
+
   const seekToChapter = (startMs: number) => {
     const el = audioRef.current
     if (el) {
@@ -118,6 +128,18 @@ export function AudioPlayer({ track }: AudioPlayerProps) {
         </Link>
 
         <div className="flex items-center gap-2">
+          <button
+            onClick={(e) => { e.stopPropagation(); void handleShare() }}
+            className="flex items-center gap-2 px-3 py-1 border border-[oklch(0.98_0.01_90/0.13)] text-[oklch(0.8_0.012_264)] hover:border-[var(--seal)] text-nano font-[family-name:var(--font-ledger)] uppercase tracking-[0.12em] transition-colors touch-manipulation min-h-[36px]"
+            title={shareState === 'copied' ? 'Link copied' : 'Share audio link'}
+            aria-live="polite"
+          >
+            <Share2 className="w-4 h-4" />
+            <span className="hidden sm:inline">
+              {shareState === 'copied' ? 'Link copied' : shareState === 'failed' ? 'Copy failed' : 'Share'}
+            </span>
+          </button>
+
           <button
             onClick={(e) => { e.stopPropagation(); download(track) }}
             disabled={isDownloading || !audioUrl}

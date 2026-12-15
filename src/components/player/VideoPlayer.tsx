@@ -17,6 +17,7 @@
  * @module components/player/VideoPlayer
  */
 
+import { useState } from 'react'
 import { useVideoQuery } from '@/hooks/useVideos'
 import { useVideoCache } from '@/hooks/useVideoCache'
 import { useVideoDownload } from '@/hooks/useVideoDownload'
@@ -30,9 +31,34 @@ import {
   getPlaybackErrorPresentation,
   PlaybackLoadError,
 } from '@/lib/playback-errors'
-import { ArrowLeft, Loader2, Lock, Download, Radio } from 'lucide-react'
+import { ArrowLeft, Loader2, Lock, Download, Radio, Share2 } from 'lucide-react'
 import Link from 'next/link'
 import type { Video } from '@/types'
+
+/**
+ * Share the watch link: native share sheet where available, clipboard
+ * fallback otherwise. 'cancelled' = user dismissed the sheet (not an error).
+ * Shared with AudioPlayer.
+ */
+export async function shareWatchLink(title: string): Promise<'shared' | 'copied' | 'cancelled' | 'failed'> {
+  const url = window.location.href
+  const nav = navigator as Navigator & { share?: (d: { title?: string; url?: string }) => Promise<void> }
+  if (typeof nav.share === 'function') {
+    try {
+      await nav.share({ title, url })
+      return 'shared'
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return 'cancelled'
+      // fall through to clipboard
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(url)
+    return 'copied'
+  } catch {
+    return 'failed'
+  }
+}
 
 interface VideoPlayerProps {
   videoId: string
@@ -65,7 +91,9 @@ export function VideoPlayer({ videoId }: VideoPlayerProps) {
     progress: downloadProgress,
     progressMessage: downloadMessage,
   } = useVideoDownload()
-  
+
+  const [shareState, setShareState] = useState<'idle' | 'copied' | 'failed'>('idle')
+
   // Loading state (fetching video metadata)
   if (isVideoLoading) {
     return <PlayerLoadingState />
@@ -103,6 +131,14 @@ export function VideoPlayer({ videoId }: VideoPlayerProps) {
     )
   }
   
+  const handleShare = async () => {
+    const result = await shareWatchLink(video.title)
+    if (result === 'copied' || result === 'failed') {
+      setShareState(result)
+      window.setTimeout(() => setShareState('idle'), 2000)
+    }
+  }
+
   return (
     <div className="flex flex-col h-dvh min-h-0 overflow-hidden bg-black">
       {/* Header */}
@@ -118,6 +154,20 @@ export function VideoPlayer({ videoId }: VideoPlayerProps) {
         
         <div className="flex items-center gap-2">
           {/* Download button */}
+          {video && (
+            <button
+              onClick={(e) => { e.stopPropagation(); void handleShare() }}
+              className="flex items-center gap-2 px-3 py-1 border border-[oklch(0.98_0.01_90/0.13)] hover:border-[var(--seal)] text-[oklch(0.8_0.012_264)] text-nano font-[family-name:var(--font-ledger)] uppercase tracking-[0.12em] transition-colors touch-manipulation min-h-[36px]"
+              title={shareState === 'copied' ? 'Link copied' : 'Share video link'}
+              aria-live="polite"
+            >
+              <Share2 className="w-4 h-4" />
+              <span className="hidden sm:inline">
+                {shareState === 'copied' ? 'Link copied' : shareState === 'failed' ? 'Copy failed' : 'Share'}
+              </span>
+            </button>
+          )}
+
           {video && (
             <button
               onClick={(e) => { e.stopPropagation(); download(video) }}
