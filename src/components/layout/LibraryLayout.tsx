@@ -9,6 +9,7 @@
 
 import { Sidebar } from './Sidebar'
 import { Header } from './Header'
+import { LibraryScrollRestore } from './LibraryScrollRestore'
 
 interface LibraryLayoutProps {
   children: React.ReactNode
@@ -31,6 +32,7 @@ export function LibraryLayout({ children }: LibraryLayoutProps) {
         <main id="content" tabIndex={-1} className="flex-1 overflow-auto hide-scrollbar safe-area-x">
           {children}
         </main>
+        <LibraryScrollRestore />
       </div>
     </div>
   )
