@@ -414,6 +414,7 @@ export function VideoPlayerControls({ src, title, poster, resumeKey }: VideoPlay
               onClick={togglePlay}
               className="p-3 sm:p-2 hover:bg-[oklch(0.98_0.01_90/0.12)] text-[oklch(0.968_0.005_90)] transition-colors touch-manipulation min-h-[44px] min-w-[44px] flex items-center justify-center"
               aria-label={isPlaying ? 'Pause' : 'Play'}
+              aria-keyshortcuts="k"
             >
               {isPlaying ? <Pause className="w-6 h-6" /> : <Play className="w-6 h-6" />}
             </button>
@@ -422,6 +423,7 @@ export function VideoPlayerControls({ src, title, poster, resumeKey }: VideoPlay
               onClick={() => seek(-10)}
               className="p-3 sm:p-2 hover:bg-[oklch(0.98_0.01_90/0.12)] text-[oklch(0.968_0.005_90)] transition-colors touch-manipulation min-h-[44px] min-w-[44px] hidden sm:flex items-center justify-center"
               aria-label="Skip back 10 seconds"
+              aria-keyshortcuts="ArrowLeft"
             >
               <SkipBack className="w-5 h-5" />
             </button>
@@ -430,6 +432,7 @@ export function VideoPlayerControls({ src, title, poster, resumeKey }: VideoPlay
               onClick={() => seek(10)}
               className="p-3 sm:p-2 hover:bg-[oklch(0.98_0.01_90/0.12)] text-[oklch(0.968_0.005_90)] transition-colors touch-manipulation min-h-[44px] min-w-[44px] hidden sm:flex items-center justify-center"
               aria-label="Skip forward 10 seconds"
+              aria-keyshortcuts="ArrowRight"
             >
               <SkipForward className="w-5 h-5" />
             </button>
@@ -440,6 +443,7 @@ export function VideoPlayerControls({ src, title, poster, resumeKey }: VideoPlay
                 onClick={toggleMute}
                 className="p-3 sm:p-2 hover:bg-[oklch(0.98_0.01_90/0.12)] text-[oklch(0.968_0.005_90)] transition-colors touch-manipulation min-h-[44px] min-w-[44px] flex items-center justify-center"
                 aria-label={isMuted ? 'Unmute' : 'Mute'}
+                aria-keyshortcuts="m"
               >
                 {isMuted || volume === 0 ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
               </button>
@@ -467,6 +471,7 @@ export function VideoPlayerControls({ src, title, poster, resumeKey }: VideoPlay
             onClick={toggleFullscreen}
             className="p-3 sm:p-2 hover:bg-[oklch(0.98_0.01_90/0.12)] text-[oklch(0.968_0.005_90)] transition-colors touch-manipulation min-h-[44px] min-w-[44px] flex items-center justify-center"
             aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+            aria-keyshortcuts="f"
           >
             {isFullscreen ? <Minimize className="w-5 h-5" /> : <Maximize className="w-5 h-5" />}
           </button>
