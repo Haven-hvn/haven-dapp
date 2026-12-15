@@ -1348,6 +1348,9 @@ function GatePanel(props: GatePanelProps) {
               value={gateTokenInput}
               onChange={(e) => onGateTokenInput(e.target.value)}
               placeholder="Symbol or 0x… address"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               className="field-input flex-1"
               data-testid="gate-token-input"
             />
